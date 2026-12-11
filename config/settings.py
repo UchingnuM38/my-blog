@@ -1,4 +1,5 @@
 import os
+import re
 import dj_database_url
 from pathlib import Path
 from dotenv import load_dotenv
@@ -51,9 +52,17 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-if os.environ.get("DATABASE_URL"):
+# Database: Neon (DATABASE_URL) if set, otherwise local PostgreSQL.
+# The regex pulls out just the postgresql://... part, so stray quotes
+# or a "DATABASE_URL=" prefix in the value will not break the build.
+_raw_db_url = os.environ.get("DATABASE_URL", "")
+_match = re.search(r"postgres(?:ql)?://[^\s'\"]+", _raw_db_url)
+
+if _match:
     DATABASES = {
-        "default": dj_database_url.config(conn_max_age=600, ssl_require=True)
+        "default": dj_database_url.parse(
+            _match.group(0), conn_max_age=600, ssl_require=True
+        )
     }
 else:
     DATABASES = {
